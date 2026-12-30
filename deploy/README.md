@@ -1,5 +1,9 @@
 # ComfyUI 单镜像部署
 
+2026-11-24本地新增`custom_nodes/rail_image_quality`：文生图v3按可选开关处理平铺边缘，关闭原样通过，不增加依赖或模型，不处理局部重绘。3项CPU测试和真实GPU输出验证通过；边缘一致不代表图案周期和视觉接缝完全合格。后续需与平台配套更新ComfyUI镜像，原v2及历史任务保留。本轮未构建/部署新生产镜像。
+
+> 2026-10-10 整体交付入口：使用 rail-system 根目录 `scripts/deploy.sh` 与 [Ubuntu 手册](../../../doc/DEPLOY.md)，当前编排为 `config/compose.yaml`、镜像 `rail-comfyui:2026.10.10`。选择宿主 GPU 用 `--comfy-gpu`；模型全部预置在根 `models/`，只读挂载，缺失即失败，禁止执行模型下载脚本。320 个程序 wheel 保留在源码交付包，无需复制宿主虚拟环境。整体部署的 internal 网络不允许模型服务外连；以下 1.0.0 / 单服务脚本 / 下载准备说明仅为历史独立调试流程，不能用于当前新机交付。本次 ComfyUI 与节点仅做本地交付同步，不提交或推送其远程仓库。
+
 ## 文件与构建
 
 `Dockerfile` 是本项目唯一业务镜像配方；`deploy/config.env` 保存硬件和端口设置，`deploy/compose.yaml` 只启动一个 ComfyUI 容器。
@@ -71,3 +75,9 @@ bash deploy/run.sh
 ## 验证解释
 
 测试程序逐个提交任务，记录请求、参数缩减、ComfyUI 节点错误、历史和下载结果，每个任务完成后才测试下一个。HTTP 200 和 history success 均不足以判断完整成功：程序还检查跳过分支的 `node_errors`，并通过 HYPIR 状态输出识别原图回退。默认 512 最大输入尺寸、4 步采样、32 token 文本属于功能验证，不代替默认大分辨率画质或性能验收。
+
+## 区域标记 v2 本地扩展（2026-11-23）
+
+平台新区域工作流依赖 `custom_nodes/rail_region_edit` 及随源码保留的 `ComfyUI-Inpaint-CropAndStitch` 3.0.20。来源固定提交和 GPL-3.0 许可证见插件 `UPSTREAM.md`/`LICENSE`；没有新增模型或联网请求。既有 Dockerfile 复制源码，依赖已在当前离线锁定运行环境中；新版本交付时须同时更新 ComfyUI 与平台，不能仅更新工作流 JSON。平台旧版本/历史任务使用的原节点保留。
+
+CPU 回归：`python custom_nodes/rail_region_edit/test_regions.py`；在 ComfyUI 运行环境中执行 `PYTHONPATH=. python custom_nodes/rail_region_edit/test_nodes.py`。本次使用既有镜像加只读源码的隔离容器实测，未重新构建正式镜像或部署；平台验证记录见 `../../vue-vben-admin/docs/rail-platform/validation/REGION_MASK_EDIT_20261123.json`。
